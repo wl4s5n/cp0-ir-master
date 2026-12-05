@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Copyright 2026 RealOuO; modified 2026 wl4s5n (Apache-2.0).
+# Modified: non-contiguous AC temperature handling and unsupported mode guards.
 """KK 状态型空调编码器（type=2）。
 
 算法逐条移植自 halifox/android_xiaomi_ir_lab：
@@ -187,7 +189,8 @@ io.write(table.concat(out, ","))
        _int(state.get("windDirection")), int(function_id), extra_literal,
        json.dumps("__SCRIPT__"))
 
-    with tempfile.TemporaryDirectory(prefix="kkac-") as folder:
+    tmp_root = "/dev/shm" if os.path.isdir("/dev/shm") and os.access("/dev/shm", os.W_OK) else None
+    with tempfile.TemporaryDirectory(prefix="kkac-", dir=tmp_root) as folder:
         script_path = os.path.join(folder, "script.lua")
         wrapper_path = os.path.join(folder, "wrap.lua")
         with open(script_path, "w", encoding="utf-8") as fh:
@@ -501,8 +504,11 @@ class AcConfig:
         script = fields.get(1522)
         if not script:
             legacy = fields.get(1518)
-            if legacy and not LUA53_BITWISE.search(legacy):
-                script = legacy
+            if legacy:
+                if not LUA53_BITWISE.search(legacy):
+                    script = legacy
+                elif shutil.which("lua5.4") or shutil.which("lua5.3"):
+                    script = legacy
         if script and str(script).strip():
             values = _run_lua(script, values, state, function_id)
         pattern = _build_wave(fields, values)
@@ -522,7 +528,10 @@ class AcConfig:
         mode = self.mode(state.get("mode", 0))
         temps = mode["temperatures"] or _range(16, 30)
         temperature = state.get("temperature", temps[0])
-        index = temps.index(temperature) if temperature in temps else temperature - temps[0]
+        if temperature in temps:
+            index = temps.index(temperature)
+        else:
+            index = min(range(len(temps)), key=lambda i: abs(temps[i] - temperature))
         for lookup, key in ((self.fan_map, state.get("fanSpeed", 0)),
                             (self.mode_map, state.get("mode", 0)),
                             (self.temp_map, index),

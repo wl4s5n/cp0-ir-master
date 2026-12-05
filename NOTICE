@@ -1,0 +1,30 @@
+IR Master (cp0-ir-master)
+Copyright 2026 RealOuO
+Modifications Copyright 2026 wl4s5n
+
+This product is a derivative work based on czirremote
+(https://github.com/RealOuO/czirremote),
+Copyright 2026 RealOuO, licensed under the Apache License, Version 2.0.
+
+Major modifications and additions by wl4s5n (2026):
+- Redesigned 2x2 scene dashboard and unified categorized "My Remotes"
+  (dynamic category tabs, room-prefix renaming, duplicate-save guard,
+  one-tap single-key shortcuts).
+- Manual-pace multi-key Smart Pairing wizard with dynamic distinguishing-key
+  bucket pruning and undo history across all 13 appliance categories.
+- Key-ID Matching ("按键识码") with local cache scanning, 3-way fallback
+  preserving captured waveforms, and 2nd-stage distinguishing-key refinement.
+- Lossless LIRC MODE2 raw waveform learning and direct PULSE playback
+  (src/irlearn.py): single-key shortcuts, per-key overrides for online
+  remotes, and category-guided full remote cloning.
+- Split-hand 3x3 ergonomic remote layout, category-adaptive footers,
+  top category search bar, instant brand pinyin-initial filtering, direct
+  /dev/lirc0 PULSE transmission with timing cache, and 53 offline unit tests.
+- Original pixel-art application icon generated from packaging/make_icon.py.
+
+Upstream protocol and algorithm acknowledgements:
+- Xiaomi IRDB protocol knowledge (miir.py; protocol knowledge only, no code
+  copied): ysard/mi_remote_database (AGPL-3.0).
+- Stateful AC encoder (kkac.py, inherited from RealOuO/czirremote): algorithm
+  ported by upstream from halifox/android_xiaomi_ir_lab and libkksdk protocol
+  notes; no Xiaomi code tables are bundled or redistributed.

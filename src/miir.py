@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Copyright 2026 RealOuO; modified 2026 wl4s5n (Apache-2.0).
+# Modified: direct LIRC PULSE transmit, timing cache, STB spid, hex key fix, cached brand trees.
 """miir.py — 小米万能遥控码库内核（CardputerZero 红外收发）
 
 码库来源：ysard/mi_remote_database 逆向的小米 IRDB（米家万能遥控同源）
@@ -18,6 +20,7 @@
   ./miir.py listen 5
 """
 import base64
+import functools
 import gzip
 import hashlib
 import hmac
@@ -47,13 +50,34 @@ def _cache_dir():
     base = os.environ.get("XDG_CACHE_HOME") or os.path.join(
         os.path.expanduser("~"), ".cache"
     )
-    return os.path.join(base, "cp0-ir-remote")
+    return os.path.join(base, "cp0-ir-master")
 
 
 CACHE_DIR = _cache_dir()
 CACHE_TTL = 30 * 86400
 
 VENDOR_BY_PREFIX = {"xm_": "mi", "kk_": "kk", "mx_": "mx", "yk_": "yk"}
+
+
+class OfflineError(RuntimeError):
+    """码库请求失败（没网 / DNS 挂了 / 服务器不可达）。
+
+    单独一个类型，是为了让界面能把「离线」和「码库里没有这个品牌」区分开——
+    以前统一抛 URLError，界面只能显示一句「读取失败」。
+    """
+
+
+def net_ok(timeout=1.5):
+    """极轻量的联网探测：优先探测目标码库域名，再回退通用 DNS，避免海外/限 53 端口环境误判。"""
+    import socket
+
+    for host, port in (("sg-urc.io.mi.com", 443), ("223.5.5.5", 53), ("1.1.1.1", 53)):
+        try:
+            socket.create_connection((host, port), timeout=timeout).close()
+            return True
+        except OSError:
+            continue
+    return False
 
 
 # ---------------------------------------------------------------- HTTP
@@ -79,45 +103,95 @@ def _cache_path(key):
 
 
 def _http_json(url, cache_key=None, ttl=CACHE_TTL):
-    """带磁盘缓存的 GET；缓存能显著减少重复请求"""
+    """带磁盘缓存的 GET；缓存能显著减少重复请求
+
+    网络失败的降级顺序（离线也能用）：
+      1. 缓存未过期      -> 直接用
+      2. 缓存已过期      -> 先记下，联网失败时拿它兜底
+      3. 联网失败且无缓存 -> 抛 OfflineError（界面据此显示「没网」而不是「读取失败」）
+    """
+    stale = None
     if cache_key:
         path = _cache_path(cache_key)
-        if os.path.exists(path) and time.time() - os.path.getmtime(path) < ttl:
+        if os.path.exists(path):
             try:
                 with open(path, encoding="utf-8") as f:
-                    return json.load(f)
+                    cached = json.load(f)
             except Exception:
-                pass
+                cached = None
+            if cached is not None:
+                if time.time() - os.path.getmtime(path) < ttl:
+                    return cached
+                stale = cached
 
-    req = urllib.request.Request(
-        url, headers={"accept-encoding": "gzip", "user-agent": UA}
-    )
-    with urllib.request.urlopen(req, timeout=25) as resp:
-        body = resp.read()
-        if "gzip" in resp.headers.get("content-encoding", ""):
-            try:
-                body = gzip.decompress(body)
-            except Exception:
-                pass
-    data = json.loads(body)
+    try:
+        req = urllib.request.Request(
+            url, headers={"accept-encoding": "gzip", "user-agent": UA}
+        )
+        with urllib.request.urlopen(req, timeout=25) as resp:
+            body = resp.read()
+            if "gzip" in resp.headers.get("content-encoding", ""):
+                try:
+                    body = gzip.decompress(body)
+                except Exception:
+                    pass
+        data = json.loads(body)
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        if stale is not None:
+            # 离线兜底：旧缓存总比「读取失败」强
+            return stale
+        if net_ok():
+            raise OfflineError("码库服务器没响应（网络通但连不上）") from exc
+        raise OfflineError("设备没联网，码库读不到") from exc
 
-    if cache_key:
-        # 缓存只是加速，写入失败（只读 HOME / 无权限）不能连带把请求也判失败
+    if cache_key and _cacheable_response(data):
+        # 缓存只是加速，写入失败（只读 HOME / 无权限）不能连带把请求也判失败；
+        # 异常响应或空 data 不落盘，避免坏结果钉死 30 天。
+        tmp = None
         try:
             os.makedirs(CACHE_DIR, exist_ok=True)
-            tmp = _cache_path(cache_key) + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
+            fd, tmp = tempfile.mkstemp(prefix=".tmp-", suffix=".json", dir=CACHE_DIR)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False)
             os.replace(tmp, _cache_path(cache_key))
+            tmp = None
         except OSError:
             pass
+        finally:
+            if tmp and os.path.exists(tmp):
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
     return data
+
+
+def _cacheable_response(data):
+    """仅缓存有效响应，防止服务端临时错误/空数据/空树被长期缓存。"""
+    if not isinstance(data, dict):
+        return False
+    code = data.get("code")
+    if code not in (None, 0, "0"):
+        return False
+    status = data.get("status")
+    if status not in (None, 0, "0"):
+        return False
+    payload = data.get("data")
+    if payload is None:
+        return False
+    if isinstance(payload, (list, dict)) and not payload:
+        return False
+    if (isinstance(payload, dict) and "tree" in payload and "others" in payload
+            and not payload.get("tree") and not payload.get("others")):
+        return False
+    return True
 
 
 # ---------------------------------------------------------------- 解密
 def _aes_ecb_decrypt(raw, key):
     """AES-ECB 解密。用 openssl 子进程，避免依赖 pycryptodome"""
-    n = len(key)
+    key_bytes = key if isinstance(key, (bytes, bytearray)) else str(key).encode("utf-8")
+    n = len(key_bytes)
     if n not in (16, 24, 32):
         raise ValueError("AES key 长度必须是 16/24/32 字节，当前 %d" % n)
     algo = {16: "aes-128-ecb", 24: "aes-192-ecb", 32: "aes-256-ecb"}[n]
@@ -125,7 +199,7 @@ def _aes_ecb_decrypt(raw, key):
     if not openssl:
         raise RuntimeError("找不到 openssl，无法解密码库")
     proc = subprocess.run(
-        [openssl, "enc", "-d", "-" + algo, "-K", key.encode().hex(), "-nopad"],
+        [openssl, "enc", "-d", "-" + algo, "-K", bytes(key_bytes).hex(), "-nopad"],
         input=raw,
         capture_output=True,
     )
@@ -145,12 +219,17 @@ def decrypt_pattern(encoded, secret_key=None):
         raise ValueError("空密文")
     raw = base64.b64decode(encoded)
     key = secret_key or PATTERN_KEY
-    plain = _aes_ecb_decrypt(raw, key).rstrip()
+    plain = b""
+    try:
+        plain = _aes_ecb_decrypt(raw, key).rstrip()
+    except ValueError:
+        if not secret_key:
+            raise
     if plain[:2] != b"\x1f\x8b":
-        # 型号自带 key 可能是 hex 形式，退一步再试
+        # 型号自带 key 可能是 hex 形式，直接转 bytes 传入，避免经 latin-1 再 UTF-8 编码损坏高字节
         if secret_key:
             try:
-                plain = _aes_ecb_decrypt(raw, bytes.fromhex(secret_key).decode("latin-1")).rstrip()
+                plain = _aes_ecb_decrypt(raw, bytes.fromhex(secret_key)).rstrip()
             except Exception:
                 pass
     if plain[:2] != b"\x1f\x8b":
@@ -192,16 +271,41 @@ def brands(deviceid):
     return out
 
 
-def models(deviceid, brandid):
-    """返回该品牌的型号列表 [{id, name, vendor}]"""
+def _fetch_match_tree(deviceid, brandid):
+    """拉取品牌/运营商匹配树。
+
+    电视机顶盒（devid=2）的 brands 接口返回的是广电/IPTV 运营商 ID，
+    匹配树接口要求传 spid 而不是 brandid（传 brandid 会固定返回空树）。
+    """
+    is_stb = str(deviceid) == "2"
+    primary_key = "spid" if is_stb else "brandid"
+    cache_name = "tree_stb_%s_%s" % (deviceid, brandid) if is_stb else "tree_%s_%s" % (deviceid, brandid)
     j = _http_json(
         _build_url(
             "/controller/match/tree/1",
-            [("devid", deviceid), ("miyk", 1), ("brandid", brandid), ("power", 1)],
+            [("devid", deviceid), ("miyk", 1), (primary_key, brandid), ("power", 1)],
         ),
-        "tree_%s_%s" % (deviceid, brandid),
+        cache_name,
     )
     data = j.get("data") or {}
+    if is_stb and not (data.get("tree") or {}).get("nodes") and not data.get("others"):
+        # 少数普通品牌机顶盒仍走 brandid，兜底再查一次
+        j2 = _http_json(
+            _build_url(
+                "/controller/match/tree/1",
+                [("devid", deviceid), ("miyk", 1), ("brandid", brandid), ("power", 1)],
+            ),
+            "tree_%s_%s" % (deviceid, brandid),
+        )
+        data2 = j2.get("data") or {}
+        if (data2.get("tree") or {}).get("nodes") or data2.get("others"):
+            return data2
+    return data
+
+
+def models(deviceid, brandid):
+    """返回该品牌的型号列表 [{id, name, vendor}]"""
+    data = _fetch_match_tree(deviceid, brandid)
     out = []
 
     for node in (data.get("tree") or {}).get("nodes") or []:
@@ -228,14 +332,7 @@ def brand_tree(deviceid, brandid):
     每组共用一条电源码（ir_zip_key），靠试发确认哪组可用，
     这与米家 App 的配遥控器流程一致。
     """
-    j = _http_json(
-        _build_url(
-            "/controller/match/tree/1",
-            [("devid", deviceid), ("miyk", 1), ("brandid", brandid), ("power", 1)],
-        ),
-        "tree_%s_%s" % (deviceid, brandid),
-    )
-    data = j.get("data") or {}
+    data = _fetch_match_tree(deviceid, brandid)
     tree = data.get("tree") or {}
     groups = []
     for node in tree.get("nodes") or []:
@@ -284,6 +381,57 @@ def brand_tree(deviceid, brandid):
     return {"frequency": tree.get("frequency") or 38000, "groups": groups}
 
 
+def cached_brand_trees(deviceid):
+    """扫描本地磁盘缓存中该设备类目下已下载过的全部品牌方案树（纯本地、不联网）。
+
+    返回 [(brandid_str, groups_list), ...]；用于「听码匹配」优先秒扫本地缓存。
+    """
+    if not os.path.isdir(CACHE_DIR):
+        return []
+    prefixes = ("tree_%s_" % deviceid, "tree_stb_%s_" % deviceid)
+    out = []
+    seen = set()
+    try:
+        entries = sorted(os.listdir(CACHE_DIR))
+    except OSError:
+        return []
+    for fname in entries:
+        if not fname.endswith(".json"):
+            continue
+        stem = fname[:-5]
+        bid = None
+        for pfx in prefixes:
+            if stem.startswith(pfx):
+                bid = stem[len(pfx):]
+                break
+        if not bid or bid in seen:
+            continue
+        path = os.path.join(CACHE_DIR, fname)
+        try:
+            with open(path, encoding="utf-8") as fh:
+                j = json.load(fh)
+        except Exception:
+            continue
+        data = (j.get("data") or {}) if isinstance(j, dict) else {}
+        tree = data.get("tree") or {}
+        groups = []
+        for node in tree.get("nodes") or []:
+            if node.get("level") != 1:
+                continue
+            groups.append({
+                "index": node.get("index"),
+                "frequency": node.get("frequency") or 38000,
+                "power": node.get("ir_zip_key"),
+                "keysetids": node.get("keysetids") or [],
+                "children": node.get("children_index") or [],
+                "kind": "pulse",
+            })
+        if groups:
+            seen.add(bid)
+            out.append((bid, groups))
+    return out
+
+
 def _vendor_candidates(matchid):
     """型号 ID 前缀不一定可靠（如 153_5122 其实属于 kk 库），按优先级逐个试"""
     first = _guess_vendor(matchid)
@@ -301,6 +449,7 @@ def _fetch_remote_data(matchid, vendor):
     return data or {}
 
 
+@functools.lru_cache(maxsize=32)
 def remote(matchid, vendor=None):
     """取一个型号的全部按键密文：{id, frequency, type, keys{name: cipher}}
 
@@ -332,8 +481,9 @@ def key_names(matchid, vendor=None):
     return list(remote(matchid, vendor)["keys"].keys())
 
 
+@functools.lru_cache(maxsize=512)
 def timing(matchid, key, vendor=None):
-    """返回 (frequency, [微秒...])"""
+    """返回 (frequency, [微秒...])；解码结果驻留内存，连按不重复读盘/解密。"""
     r = remote(matchid, vendor)
     cipher = r["keys"].get(key)
     if cipher is None:
@@ -369,29 +519,13 @@ def to_lirc_text(timings):
 
 
 def transmit(frequency, timings, device=DEV_TX, repeat=1):
-    """在 GPIO12 上按 raw 波形发射（bit-bang，任意协议都能发）"""
-    if not os.path.exists(device):
-        raise FileNotFoundError("%s 不存在：gpio-ir-tx overlay 未启用？" % device)
-    text = to_lirc_text(timings)
-    last = None
-    for _ in range(max(1, repeat)):
-        with tempfile.NamedTemporaryFile("w", suffix=".ir", delete=False) as f:
-            f.write(text)
-            path = f.name
-        try:
-            proc = subprocess.run(
-                ["ir-ctl", "-d", device, "--carrier=%d" % int(frequency), "-s", path],
-                capture_output=True,
-            )
-            last = proc
-        finally:
-            try:
-                os.unlink(path)
-            except OSError:
-                pass
-        time.sleep(0.05)
-    if last and last.returncode != 0:
-        raise RuntimeError("ir-ctl 失败: %s" % last.stderr.decode("utf-8", "replace")[:300])
+    """统一走已实机验证的 LIRC PULSE 直写，避免每次启动 ir-ctl 和临时文件。"""
+    from irlearn import send_pulses       # 延迟导入，保留 miir 独立命令行用法
+
+    for i in range(max(1, repeat)):
+        send_pulses(timings, carrier=frequency or 38000, device=device)
+        if i + 1 < max(1, repeat):
+            time.sleep(0.05)
     return True
 
 

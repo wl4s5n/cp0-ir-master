@@ -8,3 +8,10 @@ __pycache__/
 
 # macOS
 .DS_Store
+
+# 本地红外数据与备份（防误提交）
+*.ir
+learned.json
+state.json
+*.bak
+*.corrupt

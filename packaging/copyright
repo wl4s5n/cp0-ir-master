@@ -1,21 +1,30 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: cp0-ir-remote
-Source: locally built package for M5Stack CardputerZero
+Upstream-Name: cp0-ir-master
+Source: https://github.com/wl4s5n/cp0-ir-master
 Comment:
- This package bundles four Python modules: cp0_ir_remote.py (framebuffer UI,
- keyboard handling, state machine), miir.py (Xiaomi IR code database client),
- kkac.py (stateful AC frame encoder for libkksdk-style code tables) and
- cp0_pinyin.py (generated GB2312 pinyin initial table for brand search).
+ IR Master (cp0-ir-master) is a derivative work based on RealOuO/czirremote
+ (https://github.com/RealOuO/czirremote, Apache License 2.0), retaining its
+ framebuffer core, Xiaomi IR database client (miir.py), stateful AC encoder
+ (kkac.py), and GB2312 pinyin initial table (cp0_pinyin.py), while adding
+ extensive new features including a 2x2 scene dashboard, manual multi-key
+ smart pairing, key-ID matching, lossless LIRC raw waveform learning and
+ single-key overrides (irlearn.py), and categorized My Remotes management.
  .
  The IR code protocol implemented by miir.py (endpoint layout, request signing
- and the AES/GZIP pattern container) was derived from the mi_remote_database
- project by Ysard (AGPL-3.0), https://github.com/ysard/mi_remote_database .
- No code from that project is copied here; only protocol knowledge was used.
+ and the AES/GZIP pattern container) uses protocol knowledge referenced from
+ ysard/mi_remote_database (AGPL-3.0), https://github.com/ysard/mi_remote_database .
+ No code from ysard/mi_remote_database is copied here.
  .
- The stateful AC rule layout in kkac.py (compact record fields 1001/1003/1004/
- 1005/1011/1012/1013, bit rules 1017, Lua checksums 1518/1522) was reconstructed
- from the code tables served by Xiaomi's own database and from the libkksdk
- protocol; the tables themselves are not redistributed in this package.
+ The stateful AC encoder in kkac.py is inherited from RealOuO/czirremote
+ (originally ported from halifox/android_xiaomi_ir_lab and libkksdk protocol
+ notes); the code tables themselves are not redistributed in this package.
  .
- The remote control code data itself is fetched at runtime from Xiaomi servers
- and belongs to its respective owners. It is cached locally for personal use.
+ This is an independent personal open-source project not affiliated with or
+ endorsed by Xiaomi or M5Stack. Remote control code data is fetched on demand
+ from Xiaomi servers by the user's device and belongs to its respective owners;
+ it is cached locally for personal use with your own appliances only.
+
+Files: *
+Copyright: 2026 RealOuO
+           2026 wl4s5n
+License: Apache-2.0

@@ -3,15 +3,16 @@ Version: @VERSION@
 Section: utils
 Priority: optional
 Architecture: @ARCH@
-Maintainer: cp0-ir-remote maintainers <cp0-ir-remote@users.noreply.github.com>
+Maintainer: wl4s5n <wl4s5n@users.noreply.github.com>
 Installed-Size: @SIZE@
 Depends: python3 (>= 3.11), python3-pil, python3-numpy, fonts-noto-cjk, v4l-utils, openssl, luajit
-Description: Native IR universal remote for CardputerZero
- A framebuffer-native infrared remote for the M5Stack CardputerZero.
- It draws straight to /dev/fb0 and reads the on-board TCA8418 keyboard,
- uses the Xiaomi Mi Home IR code database (AES encrypted patterns) and
- emits raw waveforms through /dev/lirc0.
+Description: IR Master - native universal IR remote and learner for CardputerZero
+ A framebuffer-native infrared workstation for the M5Stack CardputerZero.
+ Draws straight to /dev/fb0 and reads the on-board TCA8418 keyboard,
+ featuring manual multi-key smart pairing, key-ID matching, lossless LIRC
+ raw waveform learning (single-key shortcuts, per-key overrides, full
+ remote cloning), and categorized My Remotes management.
  .
- No browser, no web server: launched from APPLaunch like any other
- native app. Codes are cached on disk so a working remote keeps
- working offline.
+ Derived from RealOuO/czirremote (Apache-2.0). No browser or background
+ daemon required. Online code data is fetched on demand and cached locally
+ so configured remotes keep working offline.

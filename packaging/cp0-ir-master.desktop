@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=IR Master
+Comment=Native IR universal remote, key-ID matcher, and raw learner
+Exec=/usr/bin/cp0-ir-master
+Icon=share/images/cp0-ir-master.png
+Terminal=false
+Type=Application
+Categories=Utility;
+StartupNotify=false
