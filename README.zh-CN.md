@@ -8,7 +8,7 @@
 
 专为 **M5Stack CardputerZero**（树莓派 CM0 核心）打造的原生全能红外遥控器。不跑浏览器、不启 Web 服务、无后台常驻：直接往 `/dev/fb0` 绘制 320×170 RGB565 界面，直读板载 TCA8418 物理键盘，通过 `/dev/lirc0` 发射、`/dev/lirc1` 接收原始红外波形。
 
-> **开源致谢与衍生说明**：本项目基于开源项目 [RealOuO/czirremote](https://github.com/RealOuO/czirremote)（v1.1.2，Apache-2.0）进行深度二次开发与重构。在保留原版原生帧缓冲绘制、小米码库解包、空调状态帧编码及拼音首字母表的基础上，结合小屏无触屏与物理键盘的真实操作习惯，全新重写了主界面与遥控交互，并新增了智能配对、按键识码、红外学习（录单键/单键补录/录整套）以及「我的遥控器」统一管理等核心模块。
+> **开源致谢与衍生说明**：本项目基于 @RealOuO 的 [RealOuO/czirremote](https://github.com/RealOuO/czirremote)（v1.1.2，Apache-2.0）进行深度二次开发与重构。在保留原版原生帧缓冲绘制、小米码库解包、空调状态帧编码及拼音首字母表的基础上，结合小屏无触屏与物理键盘的真实操作习惯，全新重写了主界面与遥控交互，并新增了智能配对、按键识码、红外学习（录单键/单键补录/录整套）以及「我的遥控器」统一管理等核心模块。
 
 ---
 
@@ -90,7 +90,7 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 
 ## 致谢、免责与开源协议
 
-- 本项目基于 [RealOuO/czirremote](https://github.com/RealOuO/czirremote)（Apache License 2.0）二次开发，详见 [NOTICE](NOTICE) 与 [packaging/copyright](packaging/copyright)。
+- 本项目基于 @RealOuO 的 [RealOuO/czirremote](https://github.com/RealOuO/czirremote)（Apache License 2.0）二次开发，详见 [NOTICE](NOTICE) 与 [packaging/copyright](packaging/copyright)。
 - 红外码库通信协议与波形容器格式（`miir.py`）参考自 [ysard/mi_remote_database](https://github.com/ysard/mi_remote_database)（AGPL-3.0，**未拷贝其代码**，仅使用公开协议知识）；空调状态帧编码（`kkac.py`）沿用自原版 `RealOuO/czirremote`（其算法移植自 [halifox/android_xiaomi_ir_lab](https://github.com/halifox/android_xiaomi_ir_lab) 及 `libkksdk` 协议资料）。
 - **联网与数据说明**：仅在配对/拉取码表时连接小米码库接口，并使用 `223.5.5.5` / `1.1.1.1` 53 端口探测网络连通性，**不上传任何个人数据**。在线码库依赖第三方接口，不保证长期可用；已配对缓存及本地学习的遥控器离线永久可用。
 - **空调边界与安全说明**：空调状态型码表受各品牌协议差异影响，不保证覆盖全部机型与档位；部分空调校验脚本按原协议在本机受限环境（无文件与网络权限、5 秒超时）执行。

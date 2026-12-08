@@ -8,7 +8,7 @@
 
 An all-in-one, framebuffer-native infrared remote and learner for **M5Stack CardputerZero** (Raspberry Pi CM0). No browser, no web server, no background daemon: draws 320×170 RGB565 straight to `/dev/fb0`, reads the on-board TCA8418 keyboard directly, and transmits/captures raw IR waveforms via `/dev/lirc0` and `/dev/lirc1`.
 
-> **Attribution**: Derived from [RealOuO/czirremote](https://github.com/RealOuO/czirremote) (v1.1.2, Apache-2.0). Retaining its native framebuffer core, Xiaomi IRDB client, stateful AC encoder, and GB2312 pinyin table, IR Master adds a complete UX redesign and new pairing, matching, and raw learning capabilities tailored to CardputerZero's 320×170 screen and physical keyboard.
+> **Attribution**: Derived from @RealOuO's [RealOuO/czirremote](https://github.com/RealOuO/czirremote) (v1.1.2, Apache-2.0). Retaining its native framebuffer core, Xiaomi IRDB client, stateful AC encoder, and GB2312 pinyin table, IR Master adds a complete UX redesign and new pairing, matching, and raw learning capabilities tailored to CardputerZero's 320×170 screen and physical keyboard.
 
 ---
 
@@ -79,7 +79,7 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 
 ## Acknowledgements, Disclaimer & License
 
-- Derived from [RealOuO/czirremote](https://github.com/RealOuO/czirremote) (Apache-2.0); see [NOTICE](NOTICE) and [packaging/copyright](packaging/copyright).
+- Derived from @RealOuO's [RealOuO/czirremote](https://github.com/RealOuO/czirremote) (Apache-2.0); see [NOTICE](NOTICE) and [packaging/copyright](packaging/copyright).
 - IRDB protocol knowledge (`miir.py`) referenced from [ysard/mi_remote_database](https://github.com/ysard/mi_remote_database) (AGPL-3.0; **no code copied**). The stateful AC encoder (`kkac.py`) is inherited from `RealOuO/czirremote` (originally ported from [halifox/android_xiaomi_ir_lab](https://github.com/halifox/android_xiaomi_ir_lab) and `libkksdk` notes).
 - **Network & Data**: Connects to Xiaomi IRDB endpoints only when fetching code sets and checks connectivity via port 53 (`223.5.5.5` / `1.1.1.1`); **no personal data is uploaded**. Online code lookups depend on a third-party service and are not guaranteed indefinitely, while cached and locally learned remotes work offline permanently.
 - **AC Coverage & Safety**: Stateful AC support varies by manufacturer protocol and may not cover every model or mode; AC checksum Lua scripts run locally in a restricted sandbox (no filesystem/network access, 5-second timeout).
