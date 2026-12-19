@@ -57,10 +57,10 @@
 ### 安装 `.deb` 包
 
 ```sh
-sudo dpkg -i cp0-ir-master_1.0.1+i18n5_arm64.deb
+sudo dpkg -i cp0-ir-master_1.0.2_arm64.deb
 ```
 
-升级前请先退出 IR Master。升级完成后重新打开应用，首屏应显示 `v1.0.1`。
+升级前请先退出 IR Master。升级完成后重新打开应用，首屏应显示 `v1.0.2`。
 
 安装完成后在 APPLaunch 启动器中显示为 **IR Master**（独立包名 `cp0-ir-master`，独立配置、数据与缓存目录 `~/.config/cp0-ir-master/`、`~/.local/share/cp0-ir-master/`、`~/.cache/cp0-ir-master/`，可与原版共存互不冲突）。
 
@@ -90,7 +90,7 @@ sudo dpkg -i cp0-ir-master_1.0.1+i18n5_arm64.deb
 git clone https://github.com/wl4s5n/cp0-ir-master.git
 cd cp0-ir-master
 bash packaging/build_deb.sh
-# -> build/cp0-ir-master_1.0.1+i18n5_arm64.deb
+# -> build/cp0-ir-master_1.0.2_arm64.deb
 ```
 
 离线运行单元测试（无需连接真机）：

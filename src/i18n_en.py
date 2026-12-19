@@ -98,7 +98,7 @@ MESSAGES = {
     "我的": "Mine", "配对": "Pair", "识码": "Match", "学习": "Learn", "选类目": "Types",
 
     # ---------------------------------------------------------------- home
-    "IR Master · 红外大师  v1.0.1": "IR Master  v1.0.1",
+    "IR Master · 红外大师  v1.0.2": "IR Master  v1.0.2",
     "已存 %d 个 · %d 类": "%d saved · %d types",
     "%d 类码库": "%d types",
     "%d 个 · 拿来就用": "%d ready to use",

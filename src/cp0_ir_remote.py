@@ -3282,7 +3282,7 @@ class App:
         count = self._saved_count()
         dev_n = len(self.devices) or 13
         right = (tr("已存 %d 个 · %d 类") % (count, dev_n)) if count else (tr("%d 类码库") % dev_n)
-        self._header(d, "IR Master · 红外大师  v1.0.1", right)
+        self._header(d, "IR Master · 红外大师  v1.0.2", right)
 
         cards = [
             ("我的遥控器", (tr("%d 个 · 拿来就用") % count) if count else "还没有 · 先配一个", "star", "4"),
