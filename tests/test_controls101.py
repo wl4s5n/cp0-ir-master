@@ -25,7 +25,7 @@ class KeyEvents(unittest.TestCase):
                 patch.object(remote, "font"), \
                 patch.object(remote, "clip", side_effect=lambda face, text, width: text):
             self.app._draw_home(Mock())
-        self.assertIn("1.0.1", header.call_args.args[1])
+        self.assertIn("1.0.2", header.call_args.args[1])
 
     def test_parse_press_repeat_release(self):
         packet = b"".join(struct.pack("<qqHHi", 0, 0, remote.EV_KEY, KEY_CODES["X"], v)
