@@ -1,6 +1,6 @@
 {
   "package_name": "cp0-ir-master",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "app_name": "IR Master",
   "bin_name": "cp0-ir-master",
   "description": "All-in-one native IR remote, key-ID matcher, and raw waveform learner for CardputerZero",
